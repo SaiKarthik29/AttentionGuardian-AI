@@ -577,9 +577,17 @@ explanation: "Dijkstra algorithm finds shortest path."
    AI QUIZ FETCH (LOCAL SERVER + RANDOM DIFFICULTY)
 =============================== */
 
-async function fetchAIQuiz() {
+let agCachedQuiz = null;
+let agQuizPrefetchInFlight = false;
+
+async function prefetchAIQuiz() {
+  if (agQuizPrefetchInFlight || agCachedQuiz) return;
+
+  agQuizPrefetchInFlight = true;
+
   try {
     const difficulties = ["easy", "medium", "hard"];
+
     const difficulty =
       difficulties[Math.floor(Math.random() * difficulties.length)];
 
@@ -599,21 +607,71 @@ async function fetchAIQuiz() {
     const randomTopic =
       topics[Math.floor(Math.random() * topics.length)];
 
+    console.log("AG: Prefetching AI quiz...");
+
     const res = await fetch(
-      `http://localhost:5000/quiz?topic=${randomTopic}&difficulty=${difficulty}`
+      `http://localhost:5000/quiz?topic=${encodeURIComponent(randomTopic)}&difficulty=${difficulty}`,
+      {
+        signal: AbortSignal.timeout(30000)
+      }
     );
+
+    if (!res.ok) {
+      throw new Error(`Quiz API returned ${res.status}`);
+    }
 
     const data = await res.json();
 
-    if (!data || !data.question) return null;
+    if (
+      typeof data?.question === "string" &&
+      Array.isArray(data.options) &&
+      data.options.length === 4 &&
+      data.options.every(option => typeof option === "string") &&
+      Number.isInteger(data.answerIndex) &&
+      data.answerIndex >= 0 &&
+      data.answerIndex < 4 &&
+      typeof data.explanation === "string"
+    ) {
+      agCachedQuiz = data;
 
-    return data;
+      console.log("AG: AI quiz cached successfully");
+    } else {
+      console.log("AG: Invalid AI quiz response");
+    }
+
   } catch (e) {
-    console.log("AG quiz fetch failed:", e);
-    return null;
+    console.log("AG: Quiz prefetch failed:", e);
+  } finally {
+    agQuizPrefetchInFlight = false;
   }
 }
 
+
+function fetchAIQuiz() {
+  const quiz = agCachedQuiz;
+
+  agCachedQuiz = null;
+
+  if (quiz) {
+    console.log("AG: Displaying cached AI quiz");
+  } else {
+    console.log("AG: Using instant offline quiz");
+  }
+
+  // Prepare the next AI quiz without blocking the overlay.
+  void prefetchAIQuiz();
+
+  return quiz;
+}
+
+
+// Prepare the first quiz when YouTube opens.
+if (
+  location.hostname === "youtube.com" ||
+  location.hostname.endsWith(".youtube.com")
+) {
+  void prefetchAIQuiz();
+}
 
 /* ===============================
    QUIZ OVERLAY (FULL VIDEO COVER)

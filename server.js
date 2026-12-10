@@ -41,9 +41,9 @@ Return ONLY the tip sentence.
           "Content-Type": "application/json"
         },
         body: JSON.stringify({
-          model: "openai/gpt-4o-mini",
+          model: "openrouter/free",
           messages: [{ role: "user", content: prompt }],
-          max_tokens: 40
+          max_tokens: 1024
         })
       }
     );
@@ -110,9 +110,9 @@ Avoid Binary Search unless searching topic.
           "Content-Type": "application/json"
         },
         body: JSON.stringify({
-          model: "openai/gpt-4o-mini",
+          model: "openrouter/free",
           messages: [{ role: "user", content: prompt }],
-          max_tokens: 180,
+          max_tokens: 2048,
           temperature: 0.9
         })
       }
